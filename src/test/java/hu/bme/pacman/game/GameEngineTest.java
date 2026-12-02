@@ -2,13 +2,17 @@ package hu.bme.pacman.game;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import hu.bme.enums.CellType;
 import hu.bme.enums.Directions;
@@ -225,5 +229,70 @@ class GameEngineTest {
         assertEquals(CellType.POWERPELLET, map.getCell(2, ROW), "the maze is restored from the original");
         assertEquals(PACMAN_START_X, pacman.getX(), "Pac-Man starts the new level on his start tile");
         assertEquals(GameEngine.POWERPELLET_SCORE, engine.getScore(), "the score is kept between levels");
+    }
+
+    @Test
+    void swappingTilesWithAChasingGhostIsACollision() {
+        // Arrange: Pac-Man on (4,1) walks right, the tracker on (5,1) walks left towards him.
+        // After one step they have swapped tiles and never stood on the same one.
+        pacman = new PacMan(4, ROW);
+        pacman.setDirection(Directions.RIGHT);
+        Ghost ghost = new Ghost(5, ROW, GhostPersonality.TRACKER);
+        GameEngine engine = engineWith(ghost);
+
+        // Act
+        engine.step();
+
+        // Assert: without the prevX/prevY check they would have passed through each other
+        assertEquals(2, engine.getLives());
+        assertEquals(4, pacman.getX(), "Pac-Man is back on his start tile");
+        assertEquals(5, ghost.getX(), "the ghost is back on its start tile");
+    }
+
+    @Test
+    void theFrightenedStateEndsExactlyAfterItsDuration() {
+        // Arrange: a wall at (4,1) splits the corridor, so the ghost can never reach Pac-Man.
+        // Pac-Man eats the pellet in the first step, then stands still.
+        map.setCell(4, ROW, CellType.WALL);
+        Ghost ghost = new Ghost(6, ROW, GhostPersonality.TRACKER);
+        pacman.setDirection(Directions.RIGHT);
+        GameEngine engine = engineWith(ghost);
+        engine.step();
+        pacman.setDirection(Directions.IDLE);
+        // Level 1: 6 seconds = 36 steps, counted from the step that ate the pellet
+        int durationSteps = 6 * GameEngine.TICKS_PER_SECOND / GameEngine.TICKS_PER_STEP;
+
+        // Act + Assert: still frightened in the last step of the duration ...
+        for (int i = 1; i < durationSteps; i++) {
+            engine.step();
+        }
+        assertEquals(GhostState.FRIGHTENED, ghost.getState());
+
+        // ... and chasing again in the very next one
+        engine.step();
+        assertEquals(GhostState.CHASE, ghost.getState());
+    }
+
+    @Test
+    void aSavedGameLoadsBackWithTheSameState(@TempDir Path tempDir) throws IOException, ClassNotFoundException {
+        // Arrange: after one step the score, the maze and the ghost state all differ from a fresh game
+        Ghost ghost = new Ghost(6, ROW, GhostPersonality.TRACKER);
+        pacman.setDirection(Directions.RIGHT);
+        GameEngine engine = engineWith(ghost);
+        engine.step();
+        String file = tempDir.resolve("save.dat").toString();
+
+        // Act
+        engine.saveGameState(file);
+        GameEngine loaded = GameEngine.loadGameState(file);
+
+        // Assert: a new object with the same content
+        assertNotSame(engine, loaded);
+        assertEquals(engine.getScore(), loaded.getScore());
+        assertEquals(engine.getLives(), loaded.getLives());
+        assertEquals(engine.getCurrentLevel(), loaded.getCurrentLevel());
+        assertEquals(pacman.getX(), loaded.getPacman().getX());
+        assertEquals(CellType.EMPTY, loaded.getMap().getCell(2, ROW), "the eaten pellet stays eaten");
+        assertEquals(GhostState.FRIGHTENED, loaded.getGhosts().get(0).getState());
     }
 }
