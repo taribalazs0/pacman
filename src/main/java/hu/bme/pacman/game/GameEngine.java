@@ -297,6 +297,7 @@ public class GameEngine implements Serializable {
         }
     }
     
+    
     private void stepIfOpen(GameObject entity) {
         entity.rememberPosition();
         if (entity.getDirection() == Directions.IDLE) {

@@ -22,9 +22,6 @@ import hu.bme.pacman.game.PacMan;
 /**
  * Stateless I/O helper for map files.
  * A map file is a text picture of the maze: one row per line, one character per tile.
- * 
- * first row of csv file:
- * currentScore;currentLives;currentLevels
  *
  * #  wall          
  * .  dot            

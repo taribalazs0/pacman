@@ -51,6 +51,9 @@ public class GamePanel extends JPanel {
     // in "go back to the menu" as a callback, so this panel only reports that the player quit.
     private final Runnable onQuit;
 
+    /** DEBUG: draw the model's tiles (H key toggles). */
+    private boolean showHitboxes;
+
     /**
      * A game on an existing engine: a new one built from the map chosen in the menu,
      * or one loaded from a save file. Loading files is the menu's job, not this panel's.
@@ -67,7 +70,7 @@ public class GamePanel extends JPanel {
         int panelWidth = map.getWidth() * TILE;
         setPreferredSize(new Dimension(panelWidth, map.getHeight() * TILE + HUD));
 
-        // ARCHITECTURE DECISION: paintComponent only draws (Score/Lives/Level text, the maze,
+        // paintComponent only draws (Score/Lives/Level text, the maze,
         // the actors); a real, clickable JButton cannot be drawn with Graphics, it has to be an
         // actual child component. setLayout(null) switches this panel to absolute positioning,
         // so the button can sit in a fixed pixel spot inside the HUD strip.
@@ -93,6 +96,11 @@ public class GamePanel extends JPanel {
             public void keyPressed(KeyEvent event) {
                 if (event.getKeyCode() == KeyEvent.VK_F5) {
                     saveAndQuit();
+                    return;
+                }
+                if (event.getKeyCode() == KeyEvent.VK_H) {
+                    showHitboxes = !showHitboxes;
+                    repaint();
                     return;
                 }
                 Directions chosen = switch (event.getKeyCode()) {
@@ -277,6 +285,15 @@ public class GamePanel extends JPanel {
         int pacmanX = interpolate(pacman.getPrevX(), pacman.getX(), stepProgress);
         int pacmanY = interpolate(pacman.getPrevY(), pacman.getY(), stepProgress);
         drawPacman(g, pacmanX, pacmanY, pacman.getDirection());
+
+        if (showHitboxes) {
+            g.setColor(Color.GREEN);
+            g.drawRect(pacman.getX() * TILE, HUD + pacman.getY() * TILE, TILE - 1, TILE - 1);
+            g.setColor(Color.MAGENTA);
+            for (Ghost ghost : engine.getGhosts()) {
+                g.drawRect(ghost.getX() * TILE, HUD + ghost.getY() * TILE, TILE - 1, TILE - 1);
+            }
+        }
     }
 
     private void drawTile(Graphics g, int column, int row, CellType cell) {

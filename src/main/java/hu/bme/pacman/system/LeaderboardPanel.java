@@ -14,8 +14,8 @@ import javax.swing.JTextArea;
 /**
  * Read-only view of highscores.csv, ranked from best to worst.
  *
- * ARCHITECTURE DECISION: this panel never writes to the file; GamePanel is the only writer
- * (right when a game ends), so this stays a plain Observer of whatever is on disk.
+ * this panel never writes to the file; GamePanel is the only writer
+ * (right when a game ends).
  * It is also never told to refresh by a timer: the leaderboard only changes between games,
  * so MainFrame.switchScreen calls refresh() once, right before this screen becomes visible.
  *
